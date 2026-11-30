@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// A callback function type for handling EVM stack-too-deep errors.
-pub type LLVMStackErrorHandlerEVM = unsafe extern "C" fn(SpillAreaSize: u64);
-
 // Core
 extern "C" {
     pub fn LLVMShutdown();
@@ -15,9 +12,6 @@ extern "C" {
     );
     pub fn LLVMCreateMessage(Message: *const ::libc::c_char) -> *mut ::libc::c_char;
     pub fn LLVMDisposeMessage(Message: *mut ::libc::c_char);
-
-    /// Sets the callback that will be called when an EVM stack-too-deep error is encountered.
-    pub fn LLVMInstallEVMStackErrorHandler(handler: LLVMStackErrorHandlerEVM);
 }
 
 // Core->Contexts
@@ -43,6 +37,16 @@ extern "C" {
     pub fn LLVMContextDispose(C: LLVMContextRef);
     pub fn LLVMGetDiagInfoDescription(DI: LLVMDiagnosticInfoRef) -> *mut ::libc::c_char;
     pub fn LLVMGetDiagInfoSeverity(DI: LLVMDiagnosticInfoRef) -> LLVMDiagnosticSeverity;
+    /// Returns whether the diagnostic reports the size of the spill area of an EVM module, and
+    /// stores that size in `Size` if it does.
+    pub fn LLVMGetEVMSpillAreaSize(DI: LLVMDiagnosticInfoRef, Size: *mut u64) -> LLVMBool;
+    /// Sets a diagnostic handler that passes only the spill area of an EVM module to `Handler`
+    /// and leaves every other diagnostic to the context, which exits on an error.
+    pub fn LLVMContextSetEVMSpillAreaHandler(
+        C: LLVMContextRef,
+        Handler: LLVMDiagnosticHandler,
+        DiagnosticContext: *mut ::libc::c_void,
+    );
     pub fn LLVMGetMDKindIDInContext(
         C: LLVMContextRef,
         Name: *const ::libc::c_char,
